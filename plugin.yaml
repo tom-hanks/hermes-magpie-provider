@@ -1,0 +1,4 @@
+name: magpie-provider
+version: "0.1.0"
+description: "Show the upstream Magpie provider on every concrete model row in Hermes Desktop's model menu."
+author: "tom-hanks"

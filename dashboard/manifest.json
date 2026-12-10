@@ -1,0 +1,7 @@
+{
+  "name": "magpie-provider",
+  "label": "Magpie Provider",
+  "description": "Reads the local Magpie catalog so Hermes Desktop can label each model with its upstream provider.",
+  "version": "0.1.0",
+  "api": "plugin_api.py"
+}
