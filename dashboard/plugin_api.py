@@ -1,10 +1,12 @@
 """Magpie provider catalog for the Hermes Desktop model menu.
 
 The desktop half asks for this once every few seconds. The answer maps every
-concrete Magpie model id (for example ``workbuddy/deepseek-v4.1-flash``) to the
-provider name Magpie itself displays. Magpie's local ``/v1/models`` is the
-preferred source; ``~/.config/magpie/providers.json`` is the fallback when the
-gateway is not reachable. Nothing here writes to Hermes or Magpie.
+Magpie model id to the label Magpie itself displays: a concrete model
+(``workbuddy/deepseek-v4.1-flash``) gets its upstream provider name, and a
+routing row (``group/never-stuck``, ``auto/...``) gets Magpie's own
+``routing group`` wording. Magpie's local ``/v1/models`` is the preferred
+source; ``~/.config/magpie/providers.json`` is the fallback when the gateway is
+not reachable. Nothing here writes to Hermes or Magpie.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ router = APIRouter()
 CACHE_TTL_SECONDS = 15.0
 GATEWAY_TIMEOUT_SECONDS = 1.5
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:3425"
+ROUTING_GROUP_LABEL = "routing group"
 
 _cache: dict[str, Any] | None = None
 _cache_at = 0.0
@@ -43,7 +46,7 @@ def _config_path() -> Path:
     return root / "providers.json"
 
 
-def _provider_label(item: dict[str, Any], provider_id: str) -> str:
+def _provider_label(item: dict[str, Any]) -> str:
     """Magpie labels look like ``DeepSeek V4.1 Flash · WorkBuddy``."""
     raw = item.get("magpie_label")
     if isinstance(raw, str):
@@ -53,6 +56,11 @@ def _provider_label(item: dict[str, Any], provider_id: str) -> str:
                 if tail:
                     return tail
     return ""
+
+
+def _is_routing_row(model_id: str, label: str) -> bool:
+    """A group/auto id has no single upstream: Magpie picks one per request."""
+    return model_id.startswith(("group/", "auto/")) or label.lower() == ROUTING_GROUP_LABEL
 
 
 def _from_gateway() -> tuple[dict[str, str], list[dict[str, str]]]:
@@ -70,9 +78,15 @@ def _from_gateway() -> tuple[dict[str, str], list[dict[str, str]]]:
         model_id = item.get("id")
         if not isinstance(model_id, str) or "/" not in model_id:
             continue
-        # Group/auto routes borrow the owned_by of whichever provider they
-        # happened to resolve to; labelling them would poison the provider map.
-        if model_id.startswith(("group/", "auto/")):
+
+        label = _provider_label(item)
+        if _is_routing_row(model_id, label):
+            # Routing rows borrow the owned_by of whichever provider last
+            # resolved them. That guess must not enter the provider map; the
+            # row itself is labelled with Magpie's own wording instead, so a
+            # group assigned to an agent (e.g. group/never-stuck) still shows
+            # what it is in Hermes' menu.
+            models[model_id] = ROUTING_GROUP_LABEL
             continue
 
         provider_id = item.get("owned_by")
@@ -80,7 +94,6 @@ def _from_gateway() -> tuple[dict[str, str], list[dict[str, str]]]:
             provider_id = model_id.split("/", 1)[0]
         provider_id = provider_id.strip()
 
-        label = _provider_label(item, provider_id)
         models[model_id] = label or provider_id
 
         current = providers.get(provider_id)
@@ -96,11 +109,13 @@ def _from_config() -> tuple[dict[str, str], list[dict[str, str]]]:
     except (OSError, ValueError):
         return {}, []
 
-    raw_providers = data.get("providers") if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return {}, []
+
     models: dict[str, str] = {}
     providers: list[dict[str, str]] = []
 
-    for item in raw_providers or []:
+    for item in data.get("providers") or []:
         if not isinstance(item, dict):
             continue
         provider_id = item.get("id")
@@ -114,6 +129,15 @@ def _from_config() -> tuple[dict[str, str], list[dict[str, str]]]:
         for model in item.get("models") or []:
             if isinstance(model, str) and model:
                 models[f"{provider_id}/{model}"] = label
+
+    # Groups are Magpie's routing rows; the gateway's /v1/models is the live
+    # source for them, this keeps the fallback honest while it is unreachable.
+    for group in data.get("groups") or []:
+        if not isinstance(group, dict):
+            continue
+        group_id = group.get("id")
+        if isinstance(group_id, str) and group_id.strip():
+            models[f"group/{group_id.strip()}"] = ROUTING_GROUP_LABEL
 
     return models, providers
 

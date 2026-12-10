@@ -10,7 +10,7 @@
 
 Hermes 自带界面只显示模型名，供应商前缀被藏起来了。这个插件在每一行末尾加一个徽标，直接显示 `WorkBuddy`、`百度搭子 DuMate`、`书生·端砚` 这类供应商名称，所以不会再选错。
 
-自动路由行（`group/*`、`auto/*`）不加徽标，保持原样。
+路由行（`group/*`、`auto/*`）也会加徽标，文案用 Magpie 自己的 `routing group`。这样 Magpie 分配给 agent 的路由组（例如 `group/never-stuck` = 永不卡住）在 Hermes 菜单里不会因为没有标注而像是消失了。
 
 ## 它怎么工作
 
@@ -65,10 +65,12 @@ hermes plugins list | grep magpie
 | `dumate/deepseek-v4-pro` | `百度搭子 DuMate` |
 | `intern-inkstone/deepseek-v4.1-flash-1017` | `书生·端砚` |
 | `modelscope/deepseek-ai/DeepSeek-V4-Flash-0731` | `魔塔` |
-| `group/never-stuck` | 无 |
-| `auto/kimi-k3.1-pro` | 无 |
+| `group/never-stuck` | `routing group` |
+| `auto/kimi-k3.1-pro` | `routing group` |
 
 供应商名称来自 Magpie 自己的 `magpie_label`，所以显示文案和 Magpie 界面一致。
+
+注意：徽标只说明「这一行是什么」。Hermes 当前实际使用哪个模型由 Hermes 自己保存的选择决定，插件不能替它切换；如果 Magpie 给 hermes 分配的是 `group/never-stuck`，而 Hermes 顶部的模型胶囊显示某个具体模型，那需要在模型菜单里选中 `永不卡住`（Never Stuck）或让 Magpie 重新 apply。
 
 ## 更新
 

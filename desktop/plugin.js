@@ -21,8 +21,11 @@ export default {
     const decorate = ({ model }) => {
       const id = String(model || '')
       const prefix = prefixOf(id)
-      if (!prefix || prefix === 'group' || prefix === 'auto') return null
+      if (!prefix) return null
 
+      // Routing rows (group/..., auto/...) get an exact entry too — Magpie
+      // labels them "routing group", so the group an agent is assigned to
+      // never disappears from the menu.
       if (exact[id]) return { badge: exact[id] }
       if (!known.has(prefix)) return null
       return { badge: exact[prefix] || prefix }
